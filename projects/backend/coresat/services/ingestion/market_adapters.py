@@ -70,7 +70,11 @@ def _yahoo_closes(payload: bytes) -> Iterator[tuple[str, str | None]]:
 def _sheet_rows(payload: bytes, sheet: str) -> Iterator[dict[str, str]]:
     """Rows of numeric cells as {column letter: value}; text cells are left out."""
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-        root = ElementTree.fromstring(archive.read(f"xl/worksheets/{sheet}.xml"))
+        # decoded here, so a declared encoding cannot hide a DTD from the check
+        xml = archive.read(f"xl/worksheets/{sheet}.xml").decode("utf-8-sig")
+    if "<!DOCTYPE" in xml:  # entity expansion attack; real spreadsheets never have one
+        raise ValueError(f"{sheet}: DTD not allowed")
+    root = ElementTree.fromstring(xml)
     for row in root.iter(f"{_SHEET_NS}row"):
         cells: dict[str, str] = {}
         for cell in row.iter(f"{_SHEET_NS}c"):

@@ -102,6 +102,16 @@ def test_world_uncertainty_joins_year_and_month_and_skips_footer() -> None:
     assert [(v.date, v.value) for v in valid] == [(DAY(1997, 2, 1), 77.8)]
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_spreadsheet_with_entity_definitions_is_refused(encoding: str) -> None:
+    xml = '<!DOCTYPE x [<!ENTITY a "1997">]><worksheet><c r="A1"><v>&a;</v></c></worksheet>'
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("xl/worksheets/sheet1.xml", xml.encode(encoding))
+    with pytest.raises(ValueError, match="DTD|decode"):
+        csi.GepuXlsxAdapter().parse(buffer.getvalue(), "GEPU_current")
+
+
 def test_war_risk_reads_stata_file() -> None:
     buffer = io.BytesIO()
     frame = pd.DataFrame(
