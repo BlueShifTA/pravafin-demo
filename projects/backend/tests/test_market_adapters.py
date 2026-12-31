@@ -108,7 +108,7 @@ def test_spreadsheet_with_entity_definitions_is_refused(encoding: str) -> None:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("xl/worksheets/sheet1.xml", xml.encode(encoding))
-    with pytest.raises(ValueError, match="DTD|decode"):
+    with pytest.raises(ValueError, match=r"DTD|decode"):
         csi.GepuXlsxAdapter().parse(buffer.getvalue(), "GEPU_current")
 
 
