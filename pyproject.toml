@@ -28,6 +28,10 @@ docs = [
 
 [tool.uv]
 default-groups = ["dev", "test", "docs"]
+# onnxruntime (via fastembed) ships no wheel for Intel macOS; only the RAG reranker needs it.
+override-dependencies = [
+    "onnxruntime; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+]
 
 [tool.uv.workspace]
 members = ["projects/backend"]

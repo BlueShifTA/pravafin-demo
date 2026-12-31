@@ -9,12 +9,16 @@ import asyncio
 from collections.abc import Sequence
 from typing import Protocol
 
-from fastembed.rerank.cross_encoder import TextCrossEncoder
 from langchain_ollama import OllamaEmbeddings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import coresat.domain as csd
+
+try:
+    from fastembed.rerank.cross_encoder import TextCrossEncoder
+except ImportError:  # onnxruntime has no Intel macOS wheel; everything but reranking still works
+    TextCrossEncoder = None  # type: ignore[assignment, misc]
 
 # recall pool gathered by each signal before the cross-encoder reranks it
 _PROBE = 20
@@ -45,13 +49,17 @@ class CrossEncoderReranker:
 
     def __init__(self, model_name: str) -> None:
         self._model_name: str = model_name
-        self._encoder: TextCrossEncoder | None = None
+        self._encoder: TextCrossEncoder | None = None  # pyright: ignore[reportInvalidTypeForm]
 
     def rank(self, query: str, documents: Sequence[str]) -> list[float]:
         if not documents:
             return []
         encoder = self._encoder
         if encoder is None:
+            if TextCrossEncoder is None:
+                raise RuntimeError(
+                    "reranking needs onnxruntime, which has no build for this machine"
+                )
             encoder = self._encoder = TextCrossEncoder(model_name=self._model_name)
         return list(encoder.rerank(query, list(documents)))
 
