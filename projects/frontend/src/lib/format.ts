@@ -20,6 +20,7 @@ function currencyFormatter(currency: string) {
         style: "currency",
         currency,
         notation: "compact",
+        minimumFractionDigits: 0,
         maximumFractionDigits: 1,
       }),
       plain: new Intl.NumberFormat("en-US", { style: "currency", currency }),
