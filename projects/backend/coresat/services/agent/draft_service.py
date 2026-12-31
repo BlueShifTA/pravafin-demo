@@ -208,6 +208,7 @@ class DraftService:
                             "SELECT ticker FROM instruments WHERE "
                             "(upper(ticker) = upper(:t) OR upper(ticker) LIKE upper(:t) || '.%' "
                             "OR upper(name) = upper(:t) OR upper(name) LIKE upper(:t) || '%') "
+                            "AND type <> 'commodity' "
                             "ORDER BY (upper(ticker) = upper(:t)) DESC, "
                             "(upper(name) = upper(:t)) DESC LIMIT 1"
                         ),

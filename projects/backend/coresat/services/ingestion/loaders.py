@@ -80,10 +80,66 @@ async def load_prices(conn: AsyncConnection, records: Sequence[BaseModel]) -> No
             text(
                 "INSERT INTO prices_daily (instrument_id, date, open, high, low, close, volume) "
                 "VALUES (:instrument_id, :date, :open, :high, :low, :close, :volume) "
-                "ON CONFLICT (instrument_id, date) DO NOTHING"
+                "ON CONFLICT (instrument_id, date) DO UPDATE SET open = excluded.open, "
+                "high = excluded.high, low = excluded.low, close = excluded.close, "
+                "volume = excluded.volume"
             ),
             rows[start : start + _CHUNK],
         )
+
+
+async def load_fx_rates(conn: AsyncConnection, records: Sequence[BaseModel]) -> None:
+    rates = cast(Sequence[csd.FxRateRecord], records)
+    await conn.execute(
+        text(
+            "INSERT INTO fx_rates (base_ccy, quote_ccy, date, rate) "
+            "VALUES (:base_ccy, :quote_ccy, :date, :rate) "
+            "ON CONFLICT (base_ccy, quote_ccy, date) DO UPDATE SET rate = excluded.rate"
+        ),
+        [record.model_dump() for record in rates],
+    )
+
+
+async def load_observations(conn: AsyncConnection, records: Sequence[BaseModel]) -> None:
+    """Append values that are new or differ from the newest stored version."""
+    observations = cast(Sequence[csd.ObservationRecord], records)
+    code = observations[0].code
+    series = (
+        await conn.execute(
+            text(
+                "SELECT id, publish_lag_days, (SELECT max(fetched_at)::date FROM observations "
+                "WHERE series_id = series.id) AS last_fetch FROM series WHERE code = :code"
+            ),
+            {"code": code},
+        )
+    ).first()
+    if series is None:
+        raise ValueError(f"unknown series: {code}")
+    values = {record.date: record.value for record in observations}
+    await conn.execute(
+        text(
+            "INSERT INTO observations (series_id, date, value, published_on, publish_estimated) "
+            "SELECT :series_id, new.date, new.value, "
+            "CASE WHEN old.value IS NULL "
+            # not published before the last download, which did not have it yet
+            "THEN least(greatest(new.date + cast(:lag AS integer), cast(:last_fetch AS date)), "
+            "current_date) "
+            "ELSE current_date END, old.value IS NULL "
+            "FROM unnest(cast(:dates AS date[]), cast(:values AS double precision[])) "
+            "AS new(date, value) "
+            "LEFT JOIN LATERAL (SELECT value FROM observations stored "
+            "WHERE stored.series_id = :series_id AND stored.date = new.date "
+            "ORDER BY fetched_at DESC LIMIT 1) old ON true "
+            "WHERE old.value IS DISTINCT FROM new.value"
+        ),
+        {
+            "series_id": series.id,
+            "lag": series.publish_lag_days,
+            "last_fetch": series.last_fetch,
+            "dates": list(values.keys()),
+            "values": list(values.values()),
+        },
+    )
 
 
 async def load_holdings(conn: AsyncConnection, records: Sequence[BaseModel]) -> None:

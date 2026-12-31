@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://coresat_app:coresat_app@localhost:5434/coresat"
     admin_database_url: str = "postgresql://postgres:postgres@localhost:5434/coresat"
 
+    # Raw market-data files and the coverage report (`just download-data`).
+    market_data_dir: str = "data/market"
+
     # LLM providers — each agent selects its backend independently.
     # "ollama" (local) or "openai" (cloud API).
     copilot_provider: str = "ollama"

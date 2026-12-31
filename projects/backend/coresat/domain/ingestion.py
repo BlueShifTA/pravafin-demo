@@ -3,7 +3,7 @@
 import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator
 
 
 class InstrumentRecord(BaseModel):
@@ -24,6 +24,28 @@ class PriceRecord(BaseModel):
     high: float | None = None
     low: float | None = None
     volume: int | None = None
+
+
+class _PastRecord(BaseModel):
+    date: datetime.date
+
+    @field_validator("date")
+    @classmethod
+    def _not_in_future(cls, value: datetime.date) -> datetime.date:
+        if value > datetime.datetime.now(datetime.UTC).date():
+            raise ValueError("date is in the future")
+        return value
+
+
+class ObservationRecord(_PastRecord):
+    code: str = Field(min_length=1)
+    value: FiniteFloat
+
+
+class FxRateRecord(_PastRecord):
+    base_ccy: str = Field(pattern="^[A-Z]{3}$")
+    quote_ccy: str = Field(pattern="^[A-Z]{3}$")
+    rate: FiniteFloat = Field(gt=0)
 
 
 class HoldingRecord(BaseModel):

@@ -77,6 +77,9 @@ from .ingestion import (
     FundRecord as FundRecord,
 )
 from .ingestion import (
+    FxRateRecord as FxRateRecord,
+)
+from .ingestion import (
     HoldingRecord as HoldingRecord,
 )
 from .ingestion import (
@@ -84,6 +87,9 @@ from .ingestion import (
 )
 from .ingestion import (
     InstrumentRecord as InstrumentRecord,
+)
+from .ingestion import (
+    ObservationRecord as ObservationRecord,
 )
 from .ingestion import (
     PriceRecord as PriceRecord,

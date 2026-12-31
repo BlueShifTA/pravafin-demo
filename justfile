@@ -36,6 +36,11 @@ db-apply:
 ingest-all data_dir="../etops-demo-data":
   PYTHONPATH=projects/backend uv run python -m coresat.services.ingestion.seed {{data_dir}}
 
+[doc("Download indicators, target prices and exchange rates (first run: full history)")]
+[group('run')]
+download-data:
+  PYTHONPATH=projects/backend uv run python -m coresat.services.ingestion.download
+
 [group('run')]
 run-backend:
   PYTHONPATH=projects/backend uv run uvicorn coresat.main:app --reload --host 127.0.0.1 --port 8000

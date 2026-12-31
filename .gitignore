@@ -32,6 +32,9 @@ venv/
 ENV/
 env/
 
+# Downloaded market data
+/data/
+
 # Testing
 .tox/
 .coverage

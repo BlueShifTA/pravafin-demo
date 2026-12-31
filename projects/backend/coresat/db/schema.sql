@@ -34,6 +34,44 @@ CREATE TABLE IF NOT EXISTS prices_daily (
     PRIMARY KEY (instrument_id, date)
 );
 
+ALTER TABLE instruments DROP CONSTRAINT IF EXISTS instruments_type_check;
+ALTER TABLE instruments ADD CONSTRAINT instruments_type_check
+    CHECK (type IN ('stock', 'etf', 'commodity'));
+
+CREATE TABLE IF NOT EXISTS fx_rates (
+    base_ccy  text NOT NULL,
+    quote_ccy text NOT NULL,
+    date      date NOT NULL,
+    rate      numeric NOT NULL CHECK (rate > 0),  -- quote_ccy per 1 base_ccy
+    PRIMARY KEY (base_ccy, quote_ccy, date)
+);
+
+-- Macro and market indicators. publish_lag_days is an estimate, counted from the
+-- observation date (FRED dates a month or quarter by its first day).
+CREATE TABLE IF NOT EXISTS series (
+    id               serial PRIMARY KEY,
+    code             text NOT NULL UNIQUE,
+    source           text NOT NULL,
+    grp              text NOT NULL,
+    name             text NOT NULL,
+    frequency        text NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'quarterly')),
+    revised          boolean NOT NULL,
+    publish_lag_days integer NOT NULL
+);
+
+-- Append-only: a revised value is a new row, so any past date can be replayed with
+-- WHERE published_on <= :day, newest fetched_at per date.
+-- Values first downloaded after they were revised are the revised ones.
+CREATE TABLE IF NOT EXISTS observations (
+    series_id         integer NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+    date              date NOT NULL,
+    fetched_at        timestamptz NOT NULL DEFAULT now(),
+    value             double precision NOT NULL,
+    published_on      date NOT NULL,
+    publish_estimated boolean NOT NULL,
+    PRIMARY KEY (series_id, date, fetched_at)
+);
+
 CREATE TABLE IF NOT EXISTS funds (
     id          serial PRIMARY KEY,
     ticker      text NOT NULL UNIQUE,
@@ -193,6 +231,8 @@ CREATE TABLE IF NOT EXISTS ingest_runs (
     finished_at       timestamptz
 );
 
+ALTER TABLE ingest_runs ADD COLUMN IF NOT EXISTS source_ref text;
+
 CREATE TABLE IF NOT EXISTS ingest_quarantine (
     id          serial PRIMARY KEY,
     run_id      integer NOT NULL REFERENCES ingest_runs(id) ON DELETE CASCADE,
@@ -284,7 +324,7 @@ GRANT EXECUTE ON FUNCTION list_portfolios() TO coresat_app;
 
 GRANT USAGE ON SCHEMA public TO coresat_app;
 GRANT SELECT ON instruments, prices_daily, funds, fund_holdings, fundamentals,
-    financials_yearly, doc_chunks TO coresat_app;
+    financials_yearly, doc_chunks, fx_rates, series, observations TO coresat_app;
 GRANT SELECT, INSERT, UPDATE, DELETE
     ON portfolios, sleeves, positions, llm_audit_log TO coresat_app;
 GRANT SELECT, INSERT, DELETE ON chat_messages TO coresat_app;

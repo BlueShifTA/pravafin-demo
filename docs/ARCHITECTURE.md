@@ -35,7 +35,9 @@ Fund database = `funds` table populated by ingestion: one row per ETF (ticker, n
 funds(id, ticker, isin, name, ter, fund_size, replication, distribution, region_mix jsonb, sector_mix jsonb,
       valid_from, valid_to)                       -- TER/mix are time-variant; current row = valid_to IS NULL
 instruments(id, ticker, isin, name, type, sector, region, currency)
-fx_rates(base_ccy, quote_ccy, date, rate)         -- CHF base; demo seeds USD/CHF, EUR/CHF
+fx_rates(base_ccy, quote_ccy, date, rate)         -- quote per 1 base; USD/CHF, EUR/CHF, USD/THB, THB/CHF
+series(id, code, source, grp, name, frequency, revised, publish_lag_days)       -- 138 macro/market indicators
+observations(series_id, date, fetched_at, value, published_on, publish_estimated) -- append-only, keeps revisions
 prices_daily(instrument_id, date, open, high, low, close, volume)   -- candles, yfinance
 financials(instrument_id, fy, revenue, opex, net_income, net_margin, ocf, capex, fcf, ebit, nwc, ppe_net, ...)
 sentiment(index_name, date, value)                                   -- CNN F&G, crypto F&G, VIX

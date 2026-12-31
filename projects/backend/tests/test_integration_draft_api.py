@@ -67,6 +67,7 @@ async def _seed() -> None:
         ("NVDA", "NVIDIA", "stock"),
         ("UNH", "UnitedHealth", "stock"),
         ("CIBR", "First Trust NASDAQ Cybersecurity ETF", "etf"),
+        ("GC=F", "Gold futures", "commodity"),
     ):
         await conn.execute(
             "INSERT INTO instruments (ticker, name, type) VALUES ($1, $2, $3) "
@@ -342,6 +343,25 @@ def test_propose_resolves_an_etf_satellite() -> None:
         assert emitted["action"] == "propose"
         assert isinstance(emitted["draft"], dict)
         assert {s["ticker"] for s in emitted["draft"]["satellites"]} == {"CIBR"}
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_propose_never_offers_a_commodity_future_as_a_holding() -> None:
+    draft = csd.PortfolioDraft(
+        name="With Gold",
+        initial_capital=10000,
+        monthly_contribution=0,
+        cores=[{"ticker": "IWDA.AS", "weight": 0.6}],
+        satellites=[{"ticker": "NVDA", "weight": 0.2}, {"ticker": "Gold", "weight": 0.2}],
+    )
+    answer = csd.Answer(text="Here.", action="propose", draft=draft)
+    client = _client(ScriptedAgentLLM(in_scope=True, answers=[answer]))
+    try:
+        response = client.post("/api/portfolio-draft/chat", json={"message": "add gold"})
+        emitted = next(p for n, p in _events(response.text) if n == "answer")
+        assert isinstance(emitted["draft"], dict)
+        assert {s["ticker"] for s in emitted["draft"]["satellites"]} == {"NVDA"}
     finally:
         client.__exit__(None, None, None)
 
